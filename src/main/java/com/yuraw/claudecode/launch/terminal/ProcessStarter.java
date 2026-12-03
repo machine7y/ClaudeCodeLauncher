@@ -1,4 +1,4 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import java.io.IOException;
 import java.nio.file.Path;

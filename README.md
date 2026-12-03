@@ -17,6 +17,9 @@ Clicking the button opens a dropdown:
   as `claude -c` or `claude --resume`. **Run** saves the command for this
   project and launches it. **Cancel** closes the dialog without saving.
 - **Create .claude** creates a `.claude` folder in the project root.
+- **Open Terminal Maximized** is a check box, on by default. When it is off,
+  the terminal opens at its normal size instead of maximized (full screen on
+  macOS). The choice applies to all projects.
 
 ![Run with Options dialog](doc/run-with-options-dialog.png)
 
@@ -30,7 +33,7 @@ works as `-c`.
 - IntelliJ IDEA or Android Studio based on platform 2023.3 (build 233) or newer.
 - The `claude` CLI installed and available on `PATH`.
 - Terminal used for the launch:
-  - Windows: `cmd.exe`, maximized.
+  - Windows: `cmd.exe`, maximized (unless **Open Terminal Maximized** is off).
   - macOS: Terminal.app, full screen. On the first launch macOS asks whether
     the IDE may control Terminal; allow it (you can change this later in
     **System Settings → Privacy & Security → Automation**). Full screen also

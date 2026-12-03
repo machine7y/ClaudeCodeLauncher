@@ -1,8 +1,10 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.action;
 
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.Project;
+import com.yuraw.claudecode.launch.ClaudeCodeLauncher;
+import com.yuraw.claudecode.ui.RunClaudeCodeWithOptionsDialog;
 import org.jetbrains.annotations.NotNull;
 
 // Opens a dialog with the saved command line (e.g. "claude --resume");

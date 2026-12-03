@@ -1,4 +1,4 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.command;
 
 import com.intellij.openapi.util.SystemInfo;
 

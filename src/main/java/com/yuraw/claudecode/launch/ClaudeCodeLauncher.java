@@ -1,24 +1,20 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch;
 
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.yuraw.claudecode.ClaudeCodeBundle;
+import com.yuraw.claudecode.command.ClaudeCommand;
+import com.yuraw.claudecode.launch.terminal.TerminalLauncher;
+import com.yuraw.claudecode.settings.ClaudeCodeAppSettingsState;
+import com.yuraw.claudecode.ui.ClaudeCodeErrorDialog;
 import java.nio.file.Path;
 import org.jetbrains.annotations.NotNull;
 
 public final class ClaudeCodeLauncher {
 
-    public static final String DEFAULT_COMMAND = "claude";
-
     private static final Logger LOG = Logger.getInstance(ClaudeCodeLauncher.class);
 
     private ClaudeCodeLauncher() {
-    }
-
-    // The single place that turns typed text into the command line to run, so
-    // the command the dialog saves and the one launched always match.
-    public static String normalizeCommand(@NotNull String command) {
-        String normalized = CyrillicHomoglyphNormalizer.normalize(Whitespace.strip(command));
-        return normalized.isEmpty() ? DEFAULT_COMMAND : normalized;
     }
 
     public static void launch(@NotNull Project project, @NotNull String command) {
@@ -28,7 +24,8 @@ public final class ClaudeCodeLauncher {
         }
 
         try {
-            TerminalLauncher.forCurrentOs().launch(project, Path.of(basePath), normalizeCommand(command));
+            boolean maximized = ClaudeCodeAppSettingsState.getInstance().isMaximizeTerminal();
+            TerminalLauncher.forCurrentOs().launch(project, Path.of(basePath), ClaudeCommand.normalize(command), maximized);
         } catch (Exception e) {
             // Top-level boundary of a user action: any failure is shown to the user.
             LOG.warn("Failed to launch Claude Code", e);

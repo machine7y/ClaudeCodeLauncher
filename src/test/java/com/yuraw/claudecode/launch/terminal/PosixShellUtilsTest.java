@@ -1,4 +1,4 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

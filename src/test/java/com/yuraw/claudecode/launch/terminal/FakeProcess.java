@@ -1,4 +1,4 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

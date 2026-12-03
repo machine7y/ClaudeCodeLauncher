@@ -1,7 +1,8 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.yuraw.claudecode.ClaudeCodeBundle;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ class MacTerminalLauncherTest {
     void launch_startsOsascriptWithEscapedScript_whenCommandHasQuotesAndBackslashes() throws IOException {
         MacTerminalLauncher launcher = createLauncher(FakeProcess.finished(0, ""));
 
-        launcher.launch(null, PROJECT_DIR, "claude -p \"a\\b\"");
+        launcher.launch(null, PROJECT_DIR, "claude -p \"a\\b\"", true);
 
         String escapedDir = PROJECT_DIR.toAbsolutePath().toString().replace("\\", "\\\\");
         List<String> expectedCommandLine = List.of(
@@ -38,10 +39,26 @@ class MacTerminalLauncherTest {
     }
 
     @Test
+    void launch_skipsFullScreen_whenNotMaximized() throws IOException {
+        MacTerminalLauncher launcher = createLauncher(FakeProcess.finished(0, ""));
+
+        launcher.launch(null, PROJECT_DIR, "claude", false);
+
+        String escapedDir = PROJECT_DIR.toAbsolutePath().toString().replace("\\", "\\\\");
+        List<String> expectedCommandLine = List.of(
+                "osascript",
+                "-e", "tell application \"Terminal\"",
+                "-e", "do script \"cd '" + escapedDir + "' && claude\"",
+                "-e", "activate",
+                "-e", "end tell");
+        assertThat(startedProcesses).containsExactly(new StartedProcess(expectedCommandLine, PROJECT_DIR));
+    }
+
+    @Test
     void launch_reportsNothing_whenOsascriptSucceeds() throws IOException {
         MacTerminalLauncher launcher = createLauncher(FakeProcess.finished(0, "some output"));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(reportedErrors).isEmpty();
     }
@@ -50,7 +67,7 @@ class MacTerminalLauncherTest {
     void launch_reportsTerminalError_whenOsascriptFailsForOtherReason() throws IOException {
         MacTerminalLauncher launcher = createLauncher(FakeProcess.finished(1, "  syntax error \n"));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(reportedErrors)
                 .containsExactly(ClaudeCodeBundle.message("launch.error.mac.terminal", "syntax error"));
@@ -61,7 +78,7 @@ class MacTerminalLauncherTest {
     void launch_reportsAutomationDenied_whenOutputHasDeniedCodeOrText(String output) throws IOException {
         MacTerminalLauncher launcher = createLauncher(FakeProcess.finished(1, output));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(reportedErrors)
                 .containsExactly(ClaudeCodeBundle.message("launch.error.mac.automationDenied", output));
@@ -72,7 +89,7 @@ class MacTerminalLauncherTest {
         FakeProcess process = FakeProcess.neverFinishing();
         MacTerminalLauncher launcher = createLauncher(process);
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(process.isDestroyed()).isTrue();
         assertThat(reportedErrors).isEmpty();
@@ -82,7 +99,7 @@ class MacTerminalLauncherTest {
     void launch_restoresInterruptFlagAndReportsNothing_whenWaitIsInterrupted() throws IOException {
         MacTerminalLauncher launcher = createLauncher(FakeProcess.interruptedWhileWaiting());
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(Thread.interrupted()).isTrue();
         assertThat(reportedErrors).isEmpty();
@@ -92,7 +109,7 @@ class MacTerminalLauncherTest {
     void launch_reportsNothing_whenFailedOsascriptOutputCannotBeRead() throws IOException {
         MacTerminalLauncher launcher = createLauncher(FakeProcess.finishedWithUnreadableOutput(1));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(reportedErrors).isEmpty();
     }

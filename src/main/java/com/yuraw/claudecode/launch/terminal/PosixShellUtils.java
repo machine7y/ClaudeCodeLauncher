@@ -1,4 +1,4 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 final class PosixShellUtils {
 

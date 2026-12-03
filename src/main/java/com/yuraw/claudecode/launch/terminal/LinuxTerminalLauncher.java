@@ -1,6 +1,7 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import com.intellij.openapi.project.Project;
+import com.yuraw.claudecode.ClaudeCodeBundle;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,23 +28,22 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
     private static final String XFCE4_TERMINAL = "xfce4-terminal";
 
     private static final List<LinuxTerminal> TERMINAL_LIST = List.of(
-            new LinuxTerminal(GNOME_TERMINAL, (dir, cmd) -> withCommand(cmd,
-                    "--maximize", "--working-directory=" + dir.toAbsolutePath(), "--")),
-            new LinuxTerminal(KONSOLE, (dir, cmd) -> withCommand(cmd,
+            new LinuxTerminal(GNOME_TERMINAL, List.of("--maximize"), (dir, cmd) -> withCommand(cmd,
+                    "--working-directory=" + dir.toAbsolutePath(), "--")),
+            new LinuxTerminal(KONSOLE, List.of(), (dir, cmd) -> withCommand(cmd,
                     "--workdir", dir.toAbsolutePath().toString(), "-e")),
-            new LinuxTerminal(XFCE4_TERMINAL, (dir, cmd) -> withCommand(cmd,
-                    "--maximize", "--working-directory=" + dir.toAbsolutePath(), "-x")),
+            new LinuxTerminal(XFCE4_TERMINAL, List.of("--maximize"), (dir, cmd) -> withCommand(cmd,
+                    "--working-directory=" + dir.toAbsolutePath(), "-x")),
             // Debian policy: `x-terminal-emulator -e <command> <args...>`.
-            new LinuxTerminal("x-terminal-emulator", (dir, cmd) -> withCommand(cmd, "-e")),
+            new LinuxTerminal("x-terminal-emulator", List.of(), (dir, cmd) -> withCommand(cmd, "-e")),
             // tilix -e takes the whole command as one string.
-            new LinuxTerminal("tilix", (dir, cmd) -> List.of(
-                    "--maximize", "--working-directory=" + dir.toAbsolutePath(), "-e", quoteAll(cmd))),
-            new LinuxTerminal("kitty", (dir, cmd) -> withCommand(cmd,
-                    "--start-as=maximized", "--directory", dir.toAbsolutePath().toString())),
-            new LinuxTerminal("alacritty", (dir, cmd) -> withCommand(cmd,
-                    "-o", "window.startup_mode=\"Maximized\"",
-                    "--working-directory", dir.toAbsolutePath().toString(), "-e")),
-            new LinuxTerminal("xterm", (dir, cmd) -> withCommand(cmd, "-maximized", "-e")));
+            new LinuxTerminal("tilix", List.of("--maximize"), (dir, cmd) -> List.of(
+                    "--working-directory=" + dir.toAbsolutePath(), "-e", quoteAll(cmd))),
+            new LinuxTerminal("kitty", List.of("--start-as=maximized"), (dir, cmd) -> withCommand(cmd,
+                    "--directory", dir.toAbsolutePath().toString())),
+            new LinuxTerminal("alacritty", List.of("-o", "window.startup_mode=\"Maximized\""),
+                    (dir, cmd) -> withCommand(cmd, "--working-directory", dir.toAbsolutePath().toString(), "-e")),
+            new LinuxTerminal("xterm", List.of("-maximized"), (dir, cmd) -> withCommand(cmd, "-e")));
 
     private final Function<String, String> environment;
     private final Predicate<Path> executableFileCheck;
@@ -65,7 +65,7 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
     }
 
     @Override
-    public void launch(Project project, Path projectDir, String command) throws IOException {
+    public void launch(Project project, Path projectDir, String command, boolean maximized) throws IOException {
         // Run through the user's interactive shell so PATH entries added in
         // ~/.bashrc / ~/.zshrc (where `claude` is often installed) are picked
         // up, then keep the window open with a fresh shell.
@@ -84,7 +84,7 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
                         "launch.error.linux.noTerminal",
                         TERMINAL_LIST.stream().map(LinuxTerminal::executable).collect(Collectors.joining(", ")))));
 
-        processStarter.start(terminal.commandLine(projectDir, shellArgv), projectDir);
+        processStarter.start(terminal.commandLine(projectDir, shellArgv, maximized), projectDir);
     }
 
     private static Process startProcess(List<String> commandLine, Path directory) throws IOException {

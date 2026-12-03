@@ -1,9 +1,12 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.ui;
 
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.ui.components.JBTextField;
 import com.intellij.util.ui.FormBuilder;
+import com.yuraw.claudecode.ClaudeCodeBundle;
+import com.yuraw.claudecode.command.ClaudeCommand;
+import com.yuraw.claudecode.settings.ClaudeCodeSettingsState;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import javax.swing.JComponent;
@@ -19,7 +22,7 @@ public final class RunClaudeCodeWithOptionsDialog extends DialogWrapper {
     private final JBTextField commandField;
 
     // Written by doOKAction(), so it can't be final.
-    private String command = ClaudeCodeLauncher.DEFAULT_COMMAND;
+    private String command = ClaudeCommand.DEFAULT_COMMAND;
 
     public RunClaudeCodeWithOptionsDialog(@NotNull Project project) {
         super(project);
@@ -62,7 +65,7 @@ public final class RunClaudeCodeWithOptionsDialog extends DialogWrapper {
 
     @Override
     protected void doOKAction() {
-        command = ClaudeCodeLauncher.normalizeCommand(commandField.getText());
+        command = ClaudeCommand.normalize(commandField.getText());
         ClaudeCodeSettingsState.getInstance(project).setCommand(command);
         super.doOKAction();
     }

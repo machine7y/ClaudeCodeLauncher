@@ -1,10 +1,11 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.settings;
 
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
 import com.intellij.openapi.project.Project;
 import com.intellij.util.xmlb.XmlSerializerUtil;
+import com.yuraw.claudecode.command.ClaudeCommand;
 import org.jetbrains.annotations.NotNull;
 
 // Stored per project in <project>/.idea/claudeCodeLauncher.xml (not shared
@@ -16,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 @State(name = "ClaudeCodeSettings", storages = @Storage("claudeCodeLauncher.xml"))
 public final class ClaudeCodeSettingsState implements PersistentStateComponent<ClaudeCodeSettingsState> {
 
-    private String command = ClaudeCodeLauncher.DEFAULT_COMMAND;
+    private String command = ClaudeCommand.DEFAULT_COMMAND;
 
     public static ClaudeCodeSettingsState getInstance(@NotNull Project project) {
         return project.getService(ClaudeCodeSettingsState.class);

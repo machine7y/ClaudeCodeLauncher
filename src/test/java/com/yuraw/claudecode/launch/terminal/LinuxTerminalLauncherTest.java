@@ -1,8 +1,9 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.yuraw.claudecode.ClaudeCodeBundle;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -30,7 +31,7 @@ class LinuxTerminalLauncherTest {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("SHELL", SHELL, "PATH", BIN_DIR), Set.of(installed(BIN_DIR, "gnome-terminal")));
 
-        launcher.launch(null, PROJECT_DIR, "claude -c");
+        launcher.launch(null, PROJECT_DIR, "claude -c", true);
 
         String dir = PROJECT_DIR.toAbsolutePath().toString();
         List<String> expectedCommandLine = List.of(
@@ -44,7 +45,7 @@ class LinuxTerminalLauncherTest {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("SHELL", SHELL, "PATH", BIN_DIR), Set.of(installed(BIN_DIR, "tilix")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         String dir = PROJECT_DIR.toAbsolutePath().toString();
         String script = "cd '" + dir + "' && claude; exec '" + SHELL + "'";
@@ -56,11 +57,40 @@ class LinuxTerminalLauncherTest {
     }
 
     @Test
+    void launch_omitsMaximizeOptions_whenNotMaximized() throws IOException {
+        LinuxTerminalLauncher launcher = createLauncher(
+                Map.of("SHELL", SHELL, "PATH", BIN_DIR), Set.of(installed(BIN_DIR, "gnome-terminal")));
+
+        launcher.launch(null, PROJECT_DIR, "claude", false);
+
+        String dir = PROJECT_DIR.toAbsolutePath().toString();
+        assertThat(startedProcesses)
+                .singleElement()
+                .extracting(StartedProcess::commandLine)
+                .isEqualTo(List.of("gnome-terminal", "--working-directory=" + dir, "--",
+                        SHELL, "-i", "-c", "cd '" + dir + "' && claude; exec '" + SHELL + "'"));
+    }
+
+    @Test
+    void launch_putsMaximizeOptionsBeforeCommand_whenTerminalIsAlacritty() throws IOException {
+        LinuxTerminalLauncher launcher = createLauncher(
+                Map.of("SHELL", SHELL, "PATH", BIN_DIR), Set.of(installed(BIN_DIR, "alacritty")));
+
+        launcher.launch(null, PROJECT_DIR, "claude", true);
+
+        assertThat(startedProcesses)
+                .singleElement()
+                .extracting(process -> process.commandLine().subList(0, 6))
+                .isEqualTo(List.of("alacritty", "-o", "window.startup_mode=\"Maximized\"",
+                        "--working-directory", PROJECT_DIR.toAbsolutePath().toString(), "-e"));
+    }
+
+    @Test
     void launch_runsDefaultShell_whenShellIsNotSet() throws IOException {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("PATH", BIN_DIR), Set.of(installed(BIN_DIR, "xterm")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(startedProcesses)
                 .singleElement()
@@ -74,7 +104,7 @@ class LinuxTerminalLauncherTest {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("SHELL", " ", "PATH", BIN_DIR), Set.of(installed(BIN_DIR, "xterm")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(startedProcesses)
                 .singleElement()
@@ -88,7 +118,7 @@ class LinuxTerminalLauncherTest {
                 Map.of("SHELL", SHELL, "PATH", BIN_DIR, "XDG_CURRENT_DESKTOP", "plasma:kde"),
                 Set.of(installed(BIN_DIR, "gnome-terminal"), installed(BIN_DIR, "konsole")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(startedProcesses).singleElement().extracting(this::executable).isEqualTo("konsole");
     }
@@ -99,7 +129,7 @@ class LinuxTerminalLauncherTest {
                 Map.of("SHELL", SHELL, "PATH", BIN_DIR, "XDG_CURRENT_DESKTOP", "XFCE"),
                 Set.of(installed(BIN_DIR, "gnome-terminal"), installed(BIN_DIR, "xfce4-terminal")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(startedProcesses).singleElement().extracting(this::executable).isEqualTo("xfce4-terminal");
     }
@@ -110,7 +140,7 @@ class LinuxTerminalLauncherTest {
                 Map.of("SHELL", SHELL, "PATH", BIN_DIR),
                 Set.of(installed(BIN_DIR, "xterm"), installed(BIN_DIR, "konsole")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(startedProcesses).singleElement().extracting(this::executable).isEqualTo("konsole");
     }
@@ -120,7 +150,7 @@ class LinuxTerminalLauncherTest {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("SHELL", SHELL, "PATH", path("/opt/empty", BIN_DIR)), Set.of(installed(BIN_DIR, "xterm")));
 
-        launcher.launch(null, PROJECT_DIR, "claude");
+        launcher.launch(null, PROJECT_DIR, "claude", true);
 
         assertThat(startedProcesses).singleElement().extracting(this::executable).isEqualTo("xterm");
     }
@@ -130,7 +160,7 @@ class LinuxTerminalLauncherTest {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("SHELL", SHELL, "PATH", path("", "/opt/empty")), Set.of(Path.of("xterm")));
 
-        assertThatThrownBy(() -> launcher.launch(null, PROJECT_DIR, "claude"))
+        assertThatThrownBy(() -> launcher.launch(null, PROJECT_DIR, "claude", true))
                 .isInstanceOf(IOException.class)
                 .hasMessage(ClaudeCodeBundle.message("launch.error.linux.noTerminal", ALL_TERMINALS));
         assertThat(startedProcesses).isEmpty();
@@ -140,7 +170,7 @@ class LinuxTerminalLauncherTest {
     void launch_throwsAndStartsNothing_whenNoTerminalIsInstalled() {
         LinuxTerminalLauncher launcher = createLauncher(Map.of("SHELL", SHELL, "PATH", BIN_DIR), Set.of());
 
-        assertThatThrownBy(() -> launcher.launch(null, PROJECT_DIR, "claude"))
+        assertThatThrownBy(() -> launcher.launch(null, PROJECT_DIR, "claude", true))
                 .isInstanceOf(IOException.class)
                 .hasMessage(ClaudeCodeBundle.message("launch.error.linux.noTerminal", ALL_TERMINALS));
         assertThat(startedProcesses).isEmpty();
@@ -151,7 +181,7 @@ class LinuxTerminalLauncherTest {
         LinuxTerminalLauncher launcher = createLauncher(
                 Map.of("SHELL", SHELL), Set.of(installed(BIN_DIR, "xterm")));
 
-        assertThatThrownBy(() -> launcher.launch(null, PROJECT_DIR, "claude"))
+        assertThatThrownBy(() -> launcher.launch(null, PROJECT_DIR, "claude", true))
                 .isInstanceOf(IOException.class)
                 .hasMessage(ClaudeCodeBundle.message("launch.error.linux.noTerminal", ALL_TERMINALS));
         assertThat(startedProcesses).isEmpty();

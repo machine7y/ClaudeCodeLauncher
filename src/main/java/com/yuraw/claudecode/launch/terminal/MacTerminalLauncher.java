@@ -1,12 +1,15 @@
-package com.yuraw.claudecode;
+package com.yuraw.claudecode.launch.terminal;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.yuraw.claudecode.ClaudeCodeBundle;
+import com.yuraw.claudecode.ui.ClaudeCodeErrorDialog;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -48,20 +51,23 @@ final class MacTerminalLauncher implements TerminalLauncher {
     }
 
     @Override
-    public void launch(Project project, Path projectDir, String command) throws IOException {
+    public void launch(Project project, Path projectDir, String command, boolean maximized) throws IOException {
         String shellLine = "cd " + PosixShellUtils.quote(projectDir.toAbsolutePath().toString()) + " && " + command;
-        List<String> commandLine = List.of(
+        List<String> commandLine = new ArrayList<>(List.of(
                 "osascript",
                 "-e", "tell application \"Terminal\"",
                 "-e", "do script \"" + escapeForAppleScript(shellLine) + "\"",
                 "-e", "activate",
-                "-e", "end tell",
-                // Full screen needs the Accessibility permission for the IDE.
-                // Without it the terminal still opens, just not full screen.
-                "-e", "try",
-                "-e", "tell application \"System Events\" to tell process \"Terminal\" "
-                        + "to set value of attribute \"AXFullScreen\" of window 1 to true",
-                "-e", "end try");
+                "-e", "end tell"));
+        if (maximized) {
+            // Full screen needs the Accessibility permission for the IDE.
+            // Without it the terminal still opens, just not full screen.
+            commandLine.addAll(List.of(
+                    "-e", "try",
+                    "-e", "tell application \"System Events\" to tell process \"Terminal\" "
+                            + "to set value of attribute \"AXFullScreen\" of window 1 to true",
+                    "-e", "end try"));
+        }
         Process process = processStarter.start(commandLine, projectDir);
 
         // osascript returns as soon as Terminal has the script, so wait for it
