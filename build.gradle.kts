@@ -1,11 +1,10 @@
 plugins {
     id("java")
-    kotlin("jvm") version "1.9.24"
     id("org.jetbrains.intellij") version "1.17.4"
 }
 
 group = "com.yuraw"
-version = "1.0.6"
+version = "1.0.7"
 
 repositories {
     mavenCentral()
@@ -34,10 +33,9 @@ tasks {
     withType<JavaCompile> {
         sourceCompatibility = "17"
         targetCompatibility = "17"
-    }
-
-    withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
-        kotlinOptions.jvmTarget = "17"
+        // Sources contain Cyrillic; without this javac uses the OS code page
+        // on Windows and garbles them.
+        options.encoding = "UTF-8"
     }
 
     // Skip signing/publishing tasks that require credentials we don't have.

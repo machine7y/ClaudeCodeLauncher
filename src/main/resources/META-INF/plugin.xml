@@ -47,6 +47,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <p><b>1.0.7</b></p>
+        <ul>
+          <li>Rewritten in Java; no change in behavior.</li>
+        </ul>
+
         <p><b>1.0.6</b></p>
         <ul>
           <li>Cyrillic text in the command, such as a prompt, is no longer altered.
@@ -70,31 +75,25 @@
 
     <depends>com.intellij.modules.platform</depends>
 
+    <resource-bundle>messages.ClaudeCodeBundle</resource-bundle>
+
     <extensions defaultExtensionNs="com.intellij">
         <projectService serviceImplementation="com.yuraw.claudecode.ClaudeCodeSettingsState"/>
     </extensions>
 
     <actions>
         <group id="ClaudeCode.MainGroup"
-               text="Claude Code"
-               description="Claude Code actions"
                icon="/icons/claude.svg"
                popup="true">
             <add-to-group group-id="ProjectViewToolbar" anchor="first"/>
 
             <action id="ClaudeCode.RunClaudeCode"
-                    class="com.yuraw.claudecode.RunClaudeCodeAction"
-                    text="Run Claude Code"
-                    description="Launch Claude Code for this project in a terminal window"/>
+                    class="com.yuraw.claudecode.RunClaudeCodeAction"/>
             <action id="ClaudeCode.RunClaudeCodeWithOptions"
-                    class="com.yuraw.claudecode.RunClaudeCodeWithOptionsAction"
-                    text="Run with Options..."
-                    description="Edit the Claude Code command line (saved per project) and launch it"/>
+                    class="com.yuraw.claudecode.RunClaudeCodeWithOptionsAction"/>
             <separator/>
             <action id="ClaudeCode.CreateClaudeFolder"
-                    class="com.yuraw.claudecode.CreateClaudeFolderAction"
-                    text="Create .claude"
-                    description="Create a .claude folder in the project root"/>
+                    class="com.yuraw.claudecode.CreateClaudeFolderAction"/>
         </group>
     </actions>
 </idea-plugin>

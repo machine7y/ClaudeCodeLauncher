@@ -3,3 +3,5 @@ build/
 .idea/
 *.iml
 out/
+TODO.md
+.claude/skills/*/metadata.txt

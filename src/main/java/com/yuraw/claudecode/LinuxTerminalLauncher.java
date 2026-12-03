@@ -1,0 +1,108 @@
+package com.yuraw.claudecode;
+
+import com.intellij.openapi.project.Project;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+final class LinuxTerminalLauncher implements TerminalLauncher {
+
+    private static final String DEFAULT_SHELL = "/bin/bash";
+    private static final String ENV_SHELL = "SHELL";
+    private static final String ENV_PATH = "PATH";
+    private static final String ENV_CURRENT_DESKTOP = "XDG_CURRENT_DESKTOP";
+
+    private static final String GNOME_TERMINAL = "gnome-terminal";
+    private static final String KONSOLE = "konsole";
+    private static final String XFCE4_TERMINAL = "xfce4-terminal";
+
+    private static final List<LinuxTerminal> TERMINAL_LIST = List.of(
+            new LinuxTerminal(GNOME_TERMINAL, (dir, cmd) -> withCommand(cmd,
+                    "--maximize", "--working-directory=" + dir.toAbsolutePath(), "--")),
+            new LinuxTerminal(KONSOLE, (dir, cmd) -> withCommand(cmd,
+                    "--workdir", dir.toAbsolutePath().toString(), "-e")),
+            new LinuxTerminal(XFCE4_TERMINAL, (dir, cmd) -> withCommand(cmd,
+                    "--maximize", "--working-directory=" + dir.toAbsolutePath(), "-x")),
+            // Debian policy: `x-terminal-emulator -e <command> <args...>`.
+            new LinuxTerminal("x-terminal-emulator", (dir, cmd) -> withCommand(cmd, "-e")),
+            // tilix -e takes the whole command as one string.
+            new LinuxTerminal("tilix", (dir, cmd) -> List.of(
+                    "--maximize", "--working-directory=" + dir.toAbsolutePath(), "-e", quoteAll(cmd))),
+            new LinuxTerminal("kitty", (dir, cmd) -> withCommand(cmd,
+                    "--start-as=maximized", "--directory", dir.toAbsolutePath().toString())),
+            new LinuxTerminal("alacritty", (dir, cmd) -> withCommand(cmd,
+                    "-o", "window.startup_mode=\"Maximized\"",
+                    "--working-directory", dir.toAbsolutePath().toString(), "-e")),
+            new LinuxTerminal("xterm", (dir, cmd) -> withCommand(cmd, "-maximized", "-e")));
+
+    @Override
+    public void launch(Project project, Path projectDir, String command) throws IOException {
+        // Run through the user's interactive shell so PATH entries added in
+        // ~/.bashrc / ~/.zshrc (where `claude` is often installed) are picked
+        // up, then keep the window open with a fresh shell.
+        String shell = Objects.requireNonNullElse(System.getenv(ENV_SHELL), "");
+        if (shell.isBlank()) {
+            shell = DEFAULT_SHELL;
+        }
+        String script = "cd " + PosixShellUtils.quote(projectDir.toAbsolutePath().toString())
+                + " && " + command + "; exec " + PosixShellUtils.quote(shell);
+        List<String> shellArgv = List.of(shell, "-i", "-c", script);
+
+        LinuxTerminal terminal = terminalCandidates().stream()
+                .filter(candidate -> isInPath(candidate.executable()))
+                .findFirst()
+                .orElseThrow(() -> new IOException(ClaudeCodeBundle.message(
+                        "launch.error.linux.noTerminal",
+                        TERMINAL_LIST.stream().map(LinuxTerminal::executable).collect(Collectors.joining(", ")))));
+
+        new ProcessBuilder(terminal.commandLine(projectDir, shellArgv))
+                .directory(projectDir.toFile())
+                .start();
+    }
+
+    private static List<String> withCommand(List<String> cmd, String... options) {
+        return Stream.concat(Arrays.stream(options), cmd.stream()).toList();
+    }
+
+    private static String quoteAll(List<String> cmd) {
+        return cmd.stream().map(PosixShellUtils::quote).collect(Collectors.joining(" "));
+    }
+
+    // The terminal that matches the current desktop goes first, so KDE users
+    // get Konsole even when GNOME Terminal is also installed, and so on.
+    private static List<LinuxTerminal> terminalCandidates() {
+        String preferred = preferredTerminal();
+        return TERMINAL_LIST.stream()
+                .sorted(Comparator.comparing(terminal -> !terminal.executable().equals(preferred)))
+                .toList();
+    }
+
+    private static String preferredTerminal() {
+        String desktop = Objects.requireNonNullElse(System.getenv(ENV_CURRENT_DESKTOP), "")
+                .toUpperCase(Locale.ROOT);
+        String preferred = "";
+        if (desktop.contains("KDE")) {
+            preferred = KONSOLE;
+        } else if (desktop.contains("XFCE")) {
+            preferred = XFCE4_TERMINAL;
+        } else if (Stream.of("GNOME", "UNITY", "CINNAMON", "BUDGIE").anyMatch(desktop::contains)) {
+            preferred = GNOME_TERMINAL;
+        }
+        return preferred;
+    }
+
+    private static boolean isInPath(String executable) {
+        return Arrays.stream(Objects.requireNonNullElse(System.getenv(ENV_PATH), "").split(File.pathSeparator))
+                .filter(dir -> !dir.isEmpty())
+                .map(dir -> Path.of(dir, executable))
+                .anyMatch(file -> Files.isRegularFile(file) && Files.isExecutable(file));
+    }
+}
