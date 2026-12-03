@@ -17,6 +17,13 @@ class ClaudeCodeLauncherTest {
     }
 
     @Test
+    void normalizeCommand_stripsNoBreakSpaces_whenCommandIsPastedWithThem() {
+        String result = ClaudeCodeLauncher.normalizeCommand(" claude -c ");
+
+        assertThat(result).isEqualTo("claude -c");
+    }
+
+    @Test
     void normalizeCommand_keepsCommand_whenCommandIsOneChar() {
         String result = ClaudeCodeLauncher.normalizeCommand("x");
 
@@ -25,7 +32,7 @@ class ClaudeCodeLauncherTest {
 
     @ParameterizedTest
     @EmptySource
-    @ValueSource(strings = {" \t "})
+    @ValueSource(strings = {" \t ", " "})
     void normalizeCommand_returnsDefaultCommand_whenCommandIsBlank(String command) {
         String result = ClaudeCodeLauncher.normalizeCommand(command);
 

@@ -17,7 +17,7 @@ public final class ClaudeCodeLauncher {
     // The single place that turns typed text into the command line to run, so
     // the command the dialog saves and the one launched always match.
     public static String normalizeCommand(@NotNull String command) {
-        String normalized = CyrillicHomoglyphNormalizer.normalize(command.strip());
+        String normalized = CyrillicHomoglyphNormalizer.normalize(Whitespace.strip(command));
         return normalized.isEmpty() ? DEFAULT_COMMAND : normalized;
     }
 

@@ -55,10 +55,10 @@ public final class CyrillicHomoglyphNormalizer {
                 }
             } else if (isEscapePair) {
                 word.append(consumed);
-            } else if (syntax.isQuote(ch) || isWhitespace(ch)) {
+            } else if (syntax.isQuote(ch) || Whitespace.isWhitespace(ch)) {
                 result.append(replaceInWord(word.toString())).append(ch);
                 word.setLength(0);
-                if (!isWhitespace(ch)) {
+                if (!Whitespace.isWhitespace(ch)) {
                     openQuote = ch;
                 }
             } else {
@@ -67,12 +67,6 @@ public final class CyrillicHomoglyphNormalizer {
             index += consumedLength;
         }
         return result.append(replaceInWord(word.toString())).toString();
-    }
-
-    // Same set as Kotlin's Char.isWhitespace(), which the plugin used before:
-    // it also counts no-break spaces as word separators.
-    private static boolean isWhitespace(char ch) {
-        return Character.isWhitespace(ch) || Character.isSpaceChar(ch);
     }
 
     private static String replaceInWord(String word) {
