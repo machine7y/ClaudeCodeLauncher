@@ -1,89 +1,145 @@
 package com.yuraw.claudecode;
 
-import org.junit.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import static org.junit.Assert.assertEquals;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
-public class CyrillicHomoglyphNormalizerTest {
+class CyrillicHomoglyphNormalizerTest {
 
-    @Test
-    public void replacesWordsThatTurnFullyLatin() {
-        assertBoth("claude -с", "claude -c");
-        assertBoth("сlaude --mоdel sonnet", "claude --model sonnet");
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_replacesLookalikes_whenWordsTurnFullyLatin(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize("сlaude --mоdel sonnet -с", syntax);
+
+        assertThat(result).isEqualTo("claude --model sonnet -c");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_keepsQuotedText_whenTextIsInDoubleQuotes(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude \"добавь флаг -с в скрипт\" -с", syntax);
+
+        assertThat(result).isEqualTo("claude \"добавь флаг -с в скрипт\" -c");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_keepsQuotedPart_whenQuoteStartsMidWord(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize(
+                "claude --append-system-prompt=\"текст -с\" -с", syntax);
+
+        assertThat(result).isEqualTo("claude --append-system-prompt=\"текст -с\" -c");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_keepsWord_whenWordHasCyrillicWithoutLatinTwin(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude привет -с", syntax);
+
+        assertThat(result).isEqualTo("claude привет -c");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_keepsRestOfLine_whenQuoteIsUnclosed(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude -p \"не закрыта -с", syntax);
+
+        assertThat(result).isEqualTo("claude -p \"не закрыта -с");
+    }
+
+    // Known and accepted limitation: a real Cyrillic word made only of look-alikes.
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_turnsWordLatin_whenWordIsOnlyLookalikes(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude оса", syntax);
+
+        assertThat(result).isEqualTo("claude oca");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_splitsWords_whenSeparatorIsNoBreakSpace(ShellSyntax syntax) {
+        String result = CyrillicHomoglyphNormalizer.normalize("привет -с", syntax);
+
+        assertThat(result).isEqualTo("привет -c");
     }
 
     @Test
-    public void keepsDoubleQuotedText() {
-        assertBoth("claude \"добавь флаг -с в скрипт\" -с", "claude \"добавь флаг -с в скрипт\" -c");
-        assertBoth("claude \"привет\"", "claude \"привет\"");
-        assertBoth(
-                "claude --append-system-prompt=\"текст -с\" -с",
-                "claude --append-system-prompt=\"текст -с\" -c");
+    void normalize_keepsSingleQuotedText_whenSyntaxIsPosix() {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude 'сухое' -с", ShellSyntax.POSIX);
+
+        assertThat(result).isEqualTo("claude 'сухое' -c");
+    }
+
+    // In cmd "'" is an ordinary character, so the word is 'сухое' with apostrophes.
+    @Test
+    void normalize_treatsSingleQuoteAsWordChar_whenSyntaxIsCmd() {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude 'сухое' -с", ShellSyntax.CMD);
+
+        assertThat(result).isEqualTo("claude 'cyxoe' -c");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            POSIX | claude \\"x -с        | claude \\"x -c
+            CMD   | claude ^"x -с         | claude ^"x -c
+            """)
+    void normalize_doesNotOpenQuote_whenQuoteIsEscapedOutsideQuotes(
+            ShellSyntax syntax, String input, String expected) {
+        String result = CyrillicHomoglyphNormalizer.normalize(input, syntax);
+
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test
-    public void keepsRealCyrillicWords() {
-        assertBoth("claude привет -с", "claude привет -c");
+    void normalize_doesNotCloseQuote_whenPosixQuoteIsEscapedInDoubleQuotes() {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude \"a \\\" -с\" -с", ShellSyntax.POSIX);
+
+        assertThat(result).isEqualTo("claude \"a \\\" -с\" -c");
     }
 
     @Test
-    public void unclosedQuoteRunsToEndOfLine() {
-        assertBoth("claude -p \"не закрыта -с", "claude -p \"не закрыта -с");
+    void normalize_closesQuote_whenPosixBackslashIsInSingleQuotes() {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude 'a\\' -с", ShellSyntax.POSIX);
+
+        assertThat(result).isEqualTo("claude 'a\\' -c");
     }
 
     @Test
-    public void wordOfOnlyLookalikesTurnsLatin() {
-        // Known and accepted limitation.
-        assertBoth("claude оса", "claude oca");
+    void normalize_closesQuote_whenCmdCaretIsInDoubleQuotes() {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude \"a^\" -с", ShellSyntax.CMD);
+
+        assertThat(result).isEqualTo("claude \"a^\" -c");
     }
 
     @Test
-    public void treatsNoBreakSpaceAsWordSeparator() {
-        assertBoth("claude -с", "claude -c");
+    void normalize_closesQuote_whenBackslashIsInCmdDoubleQuotes() {
+        String result = CyrillicHomoglyphNormalizer.normalize("claude \"a\\\" -с", ShellSyntax.CMD);
+
+        assertThat(result).isEqualTo("claude \"a\\\" -c");
     }
 
-    @Test
-    public void singleQuotesAreQuotesOnlyInPosix() {
-        assertEquals("claude 'сухое' -c", normalize("claude 'сухое' -с", ShellSyntax.POSIX));
-        // In cmd "'" is an ordinary character, so the word is 'сухое' with apostrophes.
-        assertEquals("claude 'cyxoe' -c", normalize("claude 'сухое' -с", ShellSyntax.CMD));
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', textBlock = """
+            POSIX | -с\\ | -c\\
+            CMD   | -с^  | -c^
+            """)
+    void normalize_keepsEscapeAsPlainChar_whenEscapeIsLastChar(ShellSyntax syntax, String input, String expected) {
+        String result = CyrillicHomoglyphNormalizer.normalize(input, syntax);
+
+        assertThat(result).isEqualTo(expected);
     }
 
-    @Test
-    public void posixBackslashEscapes() {
-        // Escaped quote outside quotes does not open a quote.
-        assertEquals("claude \\\"x -c", normalize("claude \\\"x -с", ShellSyntax.POSIX));
-        // Escaped quote inside double quotes does not close it.
-        assertEquals("claude \"a \\\" -с\" -c", normalize("claude \"a \\\" -с\" -с", ShellSyntax.POSIX));
-        // Backslash is literal inside single quotes, so the quote closes there.
-        assertEquals("claude 'a\\' -c", normalize("claude 'a\\' -с", ShellSyntax.POSIX));
-    }
+    @ParameterizedTest
+    @EnumSource(ShellSyntax.class)
+    void normalize_returnsSameText_whenTextIsAlreadyNormalized(ShellSyntax syntax) {
+        String once = CyrillicHomoglyphNormalizer.normalize("сlaude \"привет -с\" привет --mоdel оса 'x -с", syntax);
 
-    @Test
-    public void cmdCaretEscapes() {
-        // ^" outside quotes is a literal quote and does not open a quote.
-        assertEquals("claude ^\"x -c", normalize("claude ^\"x -с", ShellSyntax.CMD));
-        // ^ is literal inside double quotes, so the quote closes at the next ".
-        assertEquals("claude \"a^\" -c", normalize("claude \"a^\" -с", ShellSyntax.CMD));
-        // Backslash is an ordinary character in cmd.
-        assertEquals("claude \"a\\\" -c", normalize("claude \"a\\\" -с", ShellSyntax.CMD));
-    }
+        String twice = CyrillicHomoglyphNormalizer.normalize(once, syntax);
 
-    @Test
-    public void isIdempotent() {
-        String input = "сlaude \"привет -с\" привет --mоdel оса 'x -с";
-        for (ShellSyntax syntax : ShellSyntax.values()) {
-            String once = normalize(input, syntax);
-            assertEquals(once, normalize(once, syntax));
-        }
-    }
-
-    private static void assertBoth(String input, String expected) {
-        assertEquals("cmd: " + input, expected, normalize(input, ShellSyntax.CMD));
-        assertEquals("posix: " + input, expected, normalize(input, ShellSyntax.POSIX));
-    }
-
-    private static String normalize(String input, ShellSyntax syntax) {
-        return CyrillicHomoglyphNormalizer.normalize(input, syntax);
+        assertThat(twice).isEqualTo(once);
     }
 }

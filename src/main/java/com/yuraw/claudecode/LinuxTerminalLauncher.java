@@ -10,6 +10,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -43,12 +45,31 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
                     "--working-directory", dir.toAbsolutePath().toString(), "-e")),
             new LinuxTerminal("xterm", (dir, cmd) -> withCommand(cmd, "-maximized", "-e")));
 
+    private final Function<String, String> environment;
+    private final Predicate<Path> executableFileCheck;
+    private final ProcessStarter processStarter;
+
+    LinuxTerminalLauncher() {
+        this(System::getenv, LinuxTerminalLauncher::isExecutableFile, LinuxTerminalLauncher::startProcess);
+    }
+
+    // environment looks up an environment variable (null when unset);
+    // executableFileCheck tells whether a path is an executable file.
+    LinuxTerminalLauncher(
+            Function<String, String> environment,
+            Predicate<Path> executableFileCheck,
+            ProcessStarter processStarter) {
+        this.environment = environment;
+        this.executableFileCheck = executableFileCheck;
+        this.processStarter = processStarter;
+    }
+
     @Override
     public void launch(Project project, Path projectDir, String command) throws IOException {
         // Run through the user's interactive shell so PATH entries added in
         // ~/.bashrc / ~/.zshrc (where `claude` is often installed) are picked
         // up, then keep the window open with a fresh shell.
-        String shell = Objects.requireNonNullElse(System.getenv(ENV_SHELL), "");
+        String shell = Objects.requireNonNullElse(environment.apply(ENV_SHELL), "");
         if (shell.isBlank()) {
             shell = DEFAULT_SHELL;
         }
@@ -63,9 +84,15 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
                         "launch.error.linux.noTerminal",
                         TERMINAL_LIST.stream().map(LinuxTerminal::executable).collect(Collectors.joining(", ")))));
 
-        new ProcessBuilder(terminal.commandLine(projectDir, shellArgv))
-                .directory(projectDir.toFile())
-                .start();
+        processStarter.start(terminal.commandLine(projectDir, shellArgv), projectDir);
+    }
+
+    private static Process startProcess(List<String> commandLine, Path directory) throws IOException {
+        return new ProcessBuilder(commandLine).directory(directory.toFile()).start();
+    }
+
+    private static boolean isExecutableFile(Path file) {
+        return Files.isRegularFile(file) && Files.isExecutable(file);
     }
 
     private static List<String> withCommand(List<String> cmd, String... options) {
@@ -78,15 +105,15 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
 
     // The terminal that matches the current desktop goes first, so KDE users
     // get Konsole even when GNOME Terminal is also installed, and so on.
-    private static List<LinuxTerminal> terminalCandidates() {
+    private List<LinuxTerminal> terminalCandidates() {
         String preferred = preferredTerminal();
         return TERMINAL_LIST.stream()
                 .sorted(Comparator.comparing(terminal -> !terminal.executable().equals(preferred)))
                 .toList();
     }
 
-    private static String preferredTerminal() {
-        String desktop = Objects.requireNonNullElse(System.getenv(ENV_CURRENT_DESKTOP), "")
+    private String preferredTerminal() {
+        String desktop = Objects.requireNonNullElse(environment.apply(ENV_CURRENT_DESKTOP), "")
                 .toUpperCase(Locale.ROOT);
         String preferred = "";
         if (desktop.contains("KDE")) {
@@ -99,10 +126,10 @@ final class LinuxTerminalLauncher implements TerminalLauncher {
         return preferred;
     }
 
-    private static boolean isInPath(String executable) {
-        return Arrays.stream(Objects.requireNonNullElse(System.getenv(ENV_PATH), "").split(File.pathSeparator))
+    private boolean isInPath(String executable) {
+        return Arrays.stream(Objects.requireNonNullElse(environment.apply(ENV_PATH), "").split(File.pathSeparator))
                 .filter(dir -> !dir.isEmpty())
                 .map(dir -> Path.of(dir, executable))
-                .anyMatch(file -> Files.isRegularFile(file) && Files.isExecutable(file));
+                .anyMatch(executableFileCheck);
     }
 }

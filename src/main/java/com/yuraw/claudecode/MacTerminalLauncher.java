@@ -7,7 +7,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 // Terminal.app runs the script in a login shell, so the user's PATH (and
 // therefore `claude`) is available there.
@@ -22,10 +25,32 @@ final class MacTerminalLauncher implements TerminalLauncher {
     private static final String AUTOMATION_DENIED_CODE = "-1743";
     private static final String AUTOMATION_DENIED_TEXT = "Not authorized";
 
+    private final ProcessStarter processStarter;
+    private final Executor backgroundExecutor;
+    private final BiConsumer<Project, String> errorReporter;
+
+    MacTerminalLauncher() {
+        this(
+                MacTerminalLauncher::startProcess,
+                task -> ApplicationManager.getApplication().executeOnPooledThread(task),
+                ClaudeCodeErrorDialog::showLater);
+    }
+
+    // backgroundExecutor runs the wait for osascript; errorReporter shows a
+    // failure message to the user.
+    MacTerminalLauncher(
+            ProcessStarter processStarter,
+            Executor backgroundExecutor,
+            BiConsumer<Project, String> errorReporter) {
+        this.processStarter = processStarter;
+        this.backgroundExecutor = backgroundExecutor;
+        this.errorReporter = errorReporter;
+    }
+
     @Override
     public void launch(Project project, Path projectDir, String command) throws IOException {
         String shellLine = "cd " + PosixShellUtils.quote(projectDir.toAbsolutePath().toString()) + " && " + command;
-        Process process = new ProcessBuilder(
+        List<String> commandLine = List.of(
                 "osascript",
                 "-e", "tell application \"Terminal\"",
                 "-e", "do script \"" + escapeForAppleScript(shellLine) + "\"",
@@ -36,29 +61,31 @@ final class MacTerminalLauncher implements TerminalLauncher {
                 "-e", "try",
                 "-e", "tell application \"System Events\" to tell process \"Terminal\" "
                         + "to set value of attribute \"AXFullScreen\" of window 1 to true",
-                "-e", "end try")
-                .directory(projectDir.toFile())
-                .redirectErrorStream(true)
-                .start();
+                "-e", "end try");
+        Process process = processStarter.start(commandLine, projectDir);
 
         // osascript returns as soon as Terminal has the script, so wait for it
         // off the UI thread and report failures such as a denied Automation
         // permission, which would otherwise go unnoticed.
-        ApplicationManager.getApplication().executeOnPooledThread(() -> reportFailure(project, process));
+        backgroundExecutor.execute(() -> reportFailure(project, process));
+    }
+
+    private static Process startProcess(List<String> commandLine, Path directory) throws IOException {
+        return new ProcessBuilder(commandLine).directory(directory.toFile()).redirectErrorStream(true).start();
     }
 
     private static String escapeForAppleScript(String value) {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    private static void reportFailure(Project project, Process process) {
+    private void reportFailure(Project project, Process process) {
         try {
             if (!process.waitFor(OSASCRIPT_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)) {
                 process.destroy();
             } else if (process.exitValue() != 0) {
                 String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
                 LOG.warn("osascript failed (" + process.exitValue() + "): " + output);
-                ClaudeCodeErrorDialog.showLater(project, failureMessage(output));
+                errorReporter.accept(project, failureMessage(output));
             }
         } catch (IOException e) {
             LOG.warn("Failed to read osascript output", e);

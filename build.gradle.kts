@@ -11,7 +11,10 @@ repositories {
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.assertj:assertj-core:3.27.7")
 }
 
 // IC (IntelliJ IDEA Community) is the base platform that Android Studio is
@@ -36,6 +39,10 @@ tasks {
         // Sources contain Cyrillic; without this javac uses the OS code page
         // on Windows and garbles them.
         options.encoding = "UTF-8"
+    }
+
+    test {
+        useJUnitPlatform()
     }
 
     // Skip signing/publishing tasks that require credentials we don't have.

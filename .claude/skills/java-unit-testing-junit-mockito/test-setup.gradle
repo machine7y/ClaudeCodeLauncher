@@ -1,0 +1,39 @@
+// Test setup for a Java module, Gradle Groovy DSL. Merge into the module's build.gradle.
+// mockitoAgent attaches Mockito as -javaagent. Adapted from Mockito's docs: a CommandLineArgumentProvider
+// resolves the jar path lazily and keeps the absolute path out of the build-cache key.
+
+def mockitoVersion = '5.25.0'
+
+configurations {
+    mockitoAgent
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation "org.mockito:mockito-core:$mockitoVersion"
+    testImplementation "org.mockito:mockito-junit-jupiter:$mockitoVersion"
+    testImplementation 'org.assertj:assertj-core:3.27.7'
+    mockitoAgent("org.mockito:mockito-core:$mockitoVersion") {
+        transitive = false
+    }
+}
+
+abstract class MockitoAgentProvider implements CommandLineArgumentProvider {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getAgentJar()
+
+    @Override
+    Iterable<String> asArguments() {
+        ["-javaagent:${agentJar.asPath}".toString()]
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    jvmArgumentProviders.add(objects.newInstance(MockitoAgentProvider).tap {
+        agentJar.from(configurations.mockitoAgent)
+    })
+}
