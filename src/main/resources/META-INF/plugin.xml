@@ -21,6 +21,10 @@
           <li><b>Open Terminal Maximized</b> is a check box, on by default: when it
               is off, the terminal opens at its normal size instead of maximized
               (full screen on macOS). The choice applies to all projects.</li>
+          <li><b>Run in Parent Folder</b> is a check box, off by default: when it
+              is on, both run items start Claude Code one level above the project
+              folder, so that folder becomes its working directory. The choice is
+              saved per project.</li>
         </ul>
 
         <p><b>Requirements</b></p>
@@ -50,6 +54,13 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <p><b>1.0.9</b></p>
+        <ul>
+          <li>New <b>Run in Parent Folder</b> check box in the dropdown, off by
+              default. Turn it on to start Claude Code one level above the project
+              folder. The choice is saved per project.</li>
+        </ul>
+
         <p><b>1.0.8</b></p>
         <ul>
           <li>New <b>Open Terminal Maximized</b> check box in the dropdown, on by
@@ -109,6 +120,8 @@
             <separator/>
             <action id="ClaudeCode.MaximizeTerminal"
                     class="com.yuraw.claudecode.action.MaximizeTerminalAction"/>
+            <action id="ClaudeCode.RunInParentFolder"
+                    class="com.yuraw.claudecode.action.RunInParentFolderAction"/>
         </group>
     </actions>
 </idea-plugin>

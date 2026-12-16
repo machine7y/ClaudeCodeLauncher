@@ -5,3 +5,4 @@ build/
 out/
 TODO.md
 .claude/skills/*/metadata.txt
+sandbox/

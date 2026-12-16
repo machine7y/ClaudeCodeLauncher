@@ -22,6 +22,8 @@ context: |
   - Create .claude folder: creates the `.claude` folder in the project.
   - Open Terminal Maximized: a setting that controls whether the terminal window
     opens maximized.
+  - Run in Parent Folder: a per-project setting that launches Claude Code one level
+    above the project folder.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

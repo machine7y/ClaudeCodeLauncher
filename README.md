@@ -20,6 +20,13 @@ Clicking the button opens a dropdown:
 - **Open Terminal Maximized** is a check box, on by default. When it is off,
   the terminal opens at its normal size instead of maximized (full screen on
   macOS). The choice applies to all projects.
+- **Run in Parent Folder** is a check box, off by default. When it is on,
+  **Run Claude Code** and **Run with Options...** start in the folder one level
+  above the project folder. That folder becomes Claude Code's working
+  directory: it can access sibling folders of the project, and the project's
+  own `CLAUDE.md` and `.claude` settings may not be picked up at startup.
+  **Create .claude** still uses the project folder. The choice is saved per
+  project.
 
 ![Run with Options dialog](doc/run-with-options-dialog.png)
 
