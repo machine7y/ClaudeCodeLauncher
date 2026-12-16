@@ -105,6 +105,16 @@ version.
 To remove the plugin, open **Settings → Plugins → Installed**, select
 **Claude Code Launcher** and choose **Uninstall**.
 
+## Releasing
+
+1. Bump `version` in `build.gradle.kts`, for example to `1.0.10`.
+2. Commit and push to `master`.
+3. On GitHub, open **Actions → Release → Run workflow** and run it on `master`.
+
+The workflow runs the tests, builds the plugin and publishes a release tagged
+and titled `v<version>` with the zip attached. It fails without publishing
+anything if the tests fail or if that tag already exists.
+
 ## License
 
 Licensed under the [MIT License](LICENSE).
