@@ -107,13 +107,26 @@ To remove the plugin, open **Settings → Plugins → Installed**, select
 
 ## Releasing
 
-1. Bump `version` in `build.gradle.kts`, for example to `1.0.10`.
+1. Bump `version` in `build.gradle.kts`, for example to `1.0.10`, and add the
+   new version to `<change-notes>` in `src/main/resources/META-INF/plugin.xml`.
 2. Commit and push to `master`.
 3. On GitHub, open **Actions → Release → Run workflow** and run it on `master`.
+   To also publish the version to JetBrains Marketplace, turn on
+   **Publish to JetBrains Marketplace** before you run it.
 
 The workflow runs the tests, builds the plugin and publishes a release tagged
 and titled `v<version>` with the zip attached. It fails without publishing
 anything if the tests fail or if that tag already exists.
+
+With **Publish to JetBrains Marketplace** on, the workflow then uploads the zip
+from that release to Marketplace. This needs a repository secret named
+`PUBLISH_TOKEN` with a token from **My Tokens** in your Marketplace profile. A
+successful run means the update was uploaded; users see it after JetBrains
+approves it.
+
+If only the upload fails, the GitHub release stays published. Check the
+plugin's versions page on Marketplace first, in case the update did arrive.
+If it didn't, fix the cause and choose **Re-run failed jobs** on that run.
 
 ## License
 

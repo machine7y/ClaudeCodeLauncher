@@ -2,6 +2,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_marketplace:
+        description: Publish to JetBrains Marketplace
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -13,6 +18,9 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      asset: ${{ steps.version.outputs.asset }}
     defaults:
       run:
         shell: bash
@@ -21,6 +29,17 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" != "refs/heads/master" ]]; then
             echo "::error::Releases can only be published from the master branch, got $GITHUB_REF"
+            exit 1
+          fi
+
+      # Fails here rather than in the marketplace job, when the GitHub release would already be public.
+      - name: Check the Marketplace token
+        env:
+          PUBLISH_MARKETPLACE: ${{ inputs.publish_marketplace }}
+          HAS_TOKEN: ${{ secrets.PUBLISH_TOKEN != '' }}
+        run: |
+          if [[ "$PUBLISH_MARKETPLACE" == "true" && "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Publishing to JetBrains Marketplace needs the PUBLISH_TOKEN repository secret, which is not set. Nothing was published."
             exit 1
           fi
 
@@ -48,7 +67,9 @@ jobs:
             exit 1
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "zip=build/distributions/claude-code-launcher-$version.zip" >> "$GITHUB_OUTPUT"
+          asset="claude-code-launcher-$version.zip"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "zip=build/distributions/$asset" >> "$GITHUB_OUTPUT"
 
       - name: Check that the tag does not exist
         env:
@@ -115,3 +136,34 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "$TAG" \
             --notes ""
+
+  # A separate job, so that "Re-run failed jobs" retries the upload without recreating the release.
+  marketplace:
+    needs: release
+    if: inputs.publish_marketplace
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Download the released zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          ASSET: ${{ needs.release.outputs.asset }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET"
+
+      - name: Upload to JetBrains Marketplace
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          ASSET: ${{ needs.release.outputs.asset }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $PUBLISH_TOKEN" \
+            --form pluginId=36306 \
+            --form "file=@$ASSET" \
+            https://plugins.jetbrains.com/api/updates/upload
