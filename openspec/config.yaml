@@ -1,0 +1,46 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+context: |
+  Claude Code Launcher is a plugin for IntelliJ IDEA (and other IntelliJ-based IDEs).
+  It adds a button that launches Claude Code for the current project straight from the IDE
+  in one action, so the user doesn't have to navigate to the folder, open a terminal
+  and type `claude` manually.
+
+  Features:
+  - Run Claude Code: launches `claude` in a separate terminal window.
+  - Run Claude Code with options: shows a dialog where the user enters the flags and
+    parameters to append after `claude`.
+  - Create .claude folder: creates the `.claude` folder in the project.
+  - Open Terminal Maximized: a setting that controls whether the terminal window
+    opens maximized.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
